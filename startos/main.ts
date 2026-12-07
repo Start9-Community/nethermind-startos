@@ -96,8 +96,8 @@ function peerNetworkTrigger(
   }
 }
 
-export const main = sdk.setupMain(async ({ effects }) =>
-  sdk.Daemons.dynamic(effects, async ({ effects }) => {
+export const main = sdk.setupMain(async ({ effects: serviceEffects }) =>
+  sdk.Daemons.dynamic(serviceEffects, async ({ effects }) => {
     const config = await storeJson
       .read((s) => ({
         storage: s.storage,
@@ -269,7 +269,8 @@ export const main = sdk.setupMain(async ({ effects }) =>
         exec: {
           fn: async (_sub, abort) => {
             await runWalletRpcProxy({
-              effects,
+              // The token watch outlives each reconciliation pass.
+              effects: serviceEffects,
               listenPort: WALLET_RPC_PORT,
               upstreamPort: rpcUpstreamPort,
               abort,

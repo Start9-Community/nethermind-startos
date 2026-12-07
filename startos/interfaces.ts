@@ -32,6 +32,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const rpcOrigin = await rpcHost.bindPort(WALLET_RPC_PORT, {
     protocol: 'http',
     preferredExternalPort: WALLET_RPC_PORT,
+    proxy: { addXForwardedHeaders: true },
   })
   const rpc = sdk.createInterface(effects, {
     id: WALLET_RPC_HOST_ID,

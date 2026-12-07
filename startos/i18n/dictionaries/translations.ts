@@ -174,7 +174,7 @@ export default {
     '155':
       'Reemplaza el token. Toda billetera que use la URL actual deja de funcionar hasta que le dé una nueva.',
     '156':
-      'No hay ninguna dirección HTTPS activada en Wallet RPC. Active una en Interfaces → Wallet RPC y añádale `/<token>`.',
+      'No hay ninguna dirección HTTPS activada en Wallet RPC. Active una en Interfaces → Wallet RPC y vuelva a ejecutar esta acción.',
     '157': 'Generar un token nuevo',
     '158':
       'Muestra las URL autenticadas de Wallet RPC para pegarlas en billeteras de Ethereum, o genera un token nuevo.',
@@ -356,7 +356,7 @@ export default {
     '155':
       'Ersetzt das Token. Jede Wallet mit der aktuellen URL funktioniert erst wieder, wenn Sie ihr eine neue geben.',
     '156':
-      'Für Wallet RPC ist keine HTTPS-Adresse aktiviert. Aktivieren Sie eine unter Schnittstellen → Wallet RPC und hängen Sie `/<token>` an.',
+      'Für Wallet RPC ist keine HTTPS-Adresse aktiviert. Aktivieren Sie eine unter Schnittstellen → Wallet RPC und führen Sie diese Aktion erneut aus.',
     '157': 'Neues Token erzeugen',
     '158':
       'Zeigt die authentifizierten Wallet-RPC-URLs zum Einfügen in Ethereum-Wallets an oder erzeugt ein neues Token.',
@@ -537,7 +537,7 @@ export default {
     '155':
       'Zastępuje token. Każdy portfel korzystający z obecnego adresu URL przestaje działać, dopóki nie podasz mu nowego.',
     '156':
-      'W Wallet RPC nie jest włączony żaden adres HTTPS. Włącz go w Interfejsy → Wallet RPC, a następnie dopisz `/<token>`.',
+      'W Wallet RPC nie jest włączony żaden adres HTTPS. Włącz go w Interfejsy → Wallet RPC i uruchom tę akcję ponownie.',
     '157': 'Wygeneruj nowy token',
     '158':
       'Pokazuje uwierzytelnione adresy URL Wallet RPC do wklejenia w portfelach Ethereum lub generuje nowy token.',
@@ -719,7 +719,7 @@ export default {
     '155':
       'Remplace le jeton. Chaque portefeuille utilisant l’URL actuelle cesse de fonctionner jusqu’à ce que vous lui en donniez une nouvelle.',
     '156':
-      'Aucune adresse HTTPS n’est activée sur Wallet RPC. Activez-en une dans Interfaces → Wallet RPC, puis ajoutez-y `/<token>`.',
+      'Aucune adresse HTTPS n’est activée sur Wallet RPC. Activez-en une dans Interfaces → Wallet RPC, puis relancez cette action.',
     '157': 'Générer un nouveau jeton',
     '158':
       'Affiche les URL Wallet RPC authentifiées à coller dans les portefeuilles Ethereum, ou génère un nouveau jeton.',

@@ -157,7 +157,7 @@ const dict = {
   'Waiting for Wallet RPC': 153,
   'Paste into your wallet as a custom Ethereum Mainnet RPC URL (requires trusting your StartOS root CA for local addresses).': 154,
   'Replace the token. Every wallet using the current URL stops working until you give it a new one.': 155,
-  'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then append `/<token>` to it.': 156,
+  'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then run this action again.': 156,
   'Generate a new token': 157,
   'Show the authenticated Wallet RPC URLs to paste into Ethereum wallets, or generate a new token.': 158,
   'Wallet RPC URL': 159,

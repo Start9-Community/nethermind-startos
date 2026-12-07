@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import * as http from 'node:http'
+import { pipeline } from 'node:stream'
 import { T } from '@start9labs/start-sdk'
+import { sdk } from './sdk'
 import { storeJson } from './fileModels/store.json'
 
 const MAX_BODY_BYTES = 32 * 1024 * 1024
@@ -28,6 +30,7 @@ const STRIPPED_RESPONSE_HEADERS = new Set([
   'access-control-allow-methods',
   'access-control-allow-origin',
   'access-control-max-age',
+  'cache-control',
   'connection',
   'keep-alive',
   'transfer-encoding',
@@ -72,7 +75,7 @@ function sendJson(
   body: Record<string, string>,
   extraHeaders: http.OutgoingHttpHeaders = {},
 ) {
-  if (res.headersSent || res.writableEnded) return
+  if (res.headersSent || res.writableEnded || res.destroyed) return
   const payload = JSON.stringify(body)
   res.writeHead(status, {
     'content-type': 'application/json',
@@ -94,20 +97,27 @@ export async function runWalletRpcProxy({
   upstreamPort: number
   abort: AbortSignal
 }): Promise<void> {
-  const initialToken = await storeJson.read((s) => s.walletRpcToken).once()
-  let expectedDigest: Buffer | null =
-    initialToken && initialToken.length > 0 ? tokenDigest(initialToken) : null
+  const tokens = storeJson.read((s) => s.walletRpcToken)
+  const [osIp, initialToken] = await Promise.all([
+    sdk.getOsIp(effects),
+    tokens.once().catch(() => {
+      throw new Error('Unable to read Wallet RPC token')
+    }),
+  ])
+  if (abort.aborted) return
 
+  const lifetime = new AbortController()
+  const signal = AbortSignal.any([abort, lifetime.signal])
+  let expectedDigest = initialToken ? tokenDigest(initialToken) : null
   const watcher = (async () => {
     try {
-      for await (const next of storeJson
-        .read((s) => s.walletRpcToken)
-        .watch(effects, abort)) {
-        if (abort.aborted) break
-        expectedDigest = next && next.length > 0 ? tokenDigest(next) : null
+      for await (const token of tokens.watch(effects, signal)) {
+        expectedDigest = token ? tokenDigest(token) : null
       }
     } catch {
-      // Aborted when the daemon stops.
+      if (!signal.aborted) throw new Error('Unable to watch Wallet RPC token')
+    } finally {
+      expectedDigest = null
     }
   })()
 
@@ -117,6 +127,16 @@ export async function runWalletRpcProxy({
   })
 
   const server = http.createServer((req, res) => {
+    // Trust the TLS marker only from the StartOS proxy.
+    if (
+      req.socket.remoteAddress !== osIp ||
+      req.headers['x-forwarded-proto'] !== 'https'
+    ) {
+      req.resume()
+      sendJson(res, 403, { error: 'HTTPS required' })
+      return
+    }
+
     if (!isAuthorizedPath(req.url, expectedDigest)) {
       req.resume()
       sendJson(res, 401, { error: 'Unauthorized' })
@@ -196,7 +216,7 @@ export async function runWalletRpcProxy({
           responseHeaders[lower] = value
         }
         res.writeHead(upstreamRes.statusCode ?? 502, responseHeaders)
-        upstreamRes.pipe(res)
+        pipeline(upstreamRes, res, () => {})
       },
     )
 
@@ -246,31 +266,21 @@ export async function runWalletRpcProxy({
   server.requestTimeout = UPSTREAM_TIMEOUT_MS + 5_000
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      const onError = (err: Error) => {
-        cleanup()
-        reject(err)
-      }
-      const onAbort = () => {
-        cleanup()
-        server.closeAllConnections()
-        server.close(() => resolve())
-      }
-      const cleanup = () => {
-        server.off('error', onError)
-        abort.removeEventListener('abort', onAbort)
-      }
-
-      if (abort.aborted) {
-        resolve()
-        return
-      }
-      server.on('error', onError)
-      abort.addEventListener('abort', onAbort, { once: true })
-      server.listen(listenPort, '0.0.0.0')
-    })
+    await Promise.race([
+      watcher,
+      new Promise<void>((resolve, reject) => {
+        server.on('error', reject)
+        signal.addEventListener('abort', () => resolve(), { once: true })
+        server.listen(listenPort, '0.0.0.0')
+      }),
+    ])
   } finally {
-    agent.destroy()
-    await watcher
+    lifetime.abort()
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+      agent.destroy()
+    })
+    await watcher.catch(() => {})
   }
 }

@@ -4,7 +4,7 @@ import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
 import { configure } from '../actions/configure'
 import { i18n } from '../i18n'
-import { storageReady } from '../utils'
+import { generateWalletRpcToken, storageReady } from '../utils'
 
 export const seed = sdk.setupOnInit(async (effects) => {
   await storeJson.merge(effects, {})
@@ -13,8 +13,7 @@ export const seed = sdk.setupOnInit(async (effects) => {
   const updates: { jwtSecret?: string; walletRpcToken?: string } = {}
   const jwtSecret = stored?.jwtSecret || randomBytes(32).toString('hex')
   if (!stored?.jwtSecret) updates.jwtSecret = jwtSecret
-  if (!stored?.walletRpcToken)
-    updates.walletRpcToken = randomBytes(32).toString('hex')
+  if (!stored?.walletRpcToken) updates.walletRpcToken = generateWalletRpcToken()
   if (Object.keys(updates).length > 0) {
     await storeJson.merge(effects, updates)
   }

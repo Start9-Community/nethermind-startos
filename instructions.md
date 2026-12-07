@@ -28,9 +28,9 @@ Nethermind needs a separate Ethereum consensus client, such as **Nimbus**, to fo
 
 ### Connect a wallet
 
-Run **Actions → Wallet RPC URL** and copy one of the tokenized URLs into your wallet as a custom Ethereum Mainnet network (chain ID **1**, currency **ETH**). The URL works directly in MetaMask, Rabby, Frame, Rainbow, Foundry, and mobile wallets (you can also scan the QR code on mobile). Your wallet signs transactions on your device; never enter a recovery phrase anywhere on the server.
+Run **Actions → Wallet RPC URL** and copy one of the tokenized URLs into your wallet as a custom Ethereum Mainnet network (chain ID **1**, currency **ETH**). Use MetaMask or another wallet that accepts a custom HTTPS RPC URL. Your wallet signs transactions on your device; never enter a recovery phrase anywhere on the server.
 
-Treat the tokenized URL like a password — anyone with it can query your node and broadcast signed transactions. If you ever suspect it was exposed, run **Actions → Wallet RPC URL** with **Generate a new token** turned on; the old URL stops working at once, without restarting Nethermind. A wallet using an HTTPS `.local` or LAN IP address must trust your server's root certificate (or use a public domain with Let's Encrypt).
+Treat the tokenized URL like a password — anyone with it can query your node and broadcast signed transactions. If you ever suspect it was exposed, run **Actions → Wallet RPC URL** with **Generate a new token** turned on; the proxy stops accepting the old URL without restarting Nethermind. A wallet using an HTTPS `.local` or LAN IP address must trust your server's root certificate (or use a public domain with Let's Encrypt).
 
 ### Peer connections
 

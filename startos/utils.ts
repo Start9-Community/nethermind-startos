@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { statfs } from 'node:fs/promises'
 import { isIPv6 } from 'node:net'
 import { availableParallelism, totalmem } from 'node:os'
@@ -35,6 +36,8 @@ export const adminRpcPort = (executionPort: number) =>
 
 export const walletRpcUpstreamPort = (executionPort: number) =>
   executionPort === 8548 ? 8549 : 8548
+
+export const generateWalletRpcToken = () => randomBytes(32).toString('hex')
 
 export const formatHostPort = (host: string, port: number | string) =>
   `${isIPv6(host) ? `[${host}]` : host}:${port}`

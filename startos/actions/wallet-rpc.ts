@@ -1,8 +1,11 @@
-import { randomBytes } from 'node:crypto'
 import { sdk } from '../sdk'
 import { i18n } from '../i18n'
 import { storeJson } from '../fileModels/store.json'
-import { WALLET_RPC_HOST_ID, WALLET_RPC_PORT } from '../utils'
+import {
+  WALLET_RPC_HOST_ID,
+  WALLET_RPC_PORT,
+  generateWalletRpcToken,
+} from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -27,13 +30,14 @@ export const walletRpc = sdk.Action.withInput(
     allowedStatuses: 'any',
     group: null,
     visibility: 'enabled',
+    access: 'user',
   }),
   inputSpec,
   async () => null,
   async ({ effects, input }) => {
     let token = await storeJson.read((s) => s.walletRpcToken).once()
     if (input.rotate || !token) {
-      token = randomBytes(32).toString('hex')
+      token = generateWalletRpcToken()
       await storeJson.merge(effects, { walletRpcToken: token })
     }
 
@@ -48,30 +52,26 @@ export const walletRpc = sdk.Action.withInput(
           : h.metadata.kind === 'ipv4'
             ? 2
             : 3
-    const urls = [
-      ...new Set(
-        (address?.format('hostname-info') ?? [])
-          .filter((h) => h.ssl)
-          .sort((a, b) => rank(a) - rank(b))
-          .map((h) => `${address!.toUrl(h).replace(/\/+$/, '')}/${token}`),
-      ),
-    ]
+    const bases = address
+      ? [
+          ...new Set(
+            address
+              .format('hostname-info')
+              .filter((h) => h.ssl)
+              .sort((a, b) => rank(a) - rank(b))
+              .map((h) => address.toUrl(h).replace(/\/+$/, '')),
+          ),
+        ]
+      : []
 
-    if (urls.length === 0)
+    if (bases.length === 0)
       return {
         version: '1',
         title: i18n('Wallet RPC URL'),
         message: i18n(
-          'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then append `/<token>` to it.',
+          'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then run this action again.',
         ),
-        result: {
-          type: 'single',
-          value: token,
-          masked: true,
-          copyable: true,
-          qr: true,
-          launchable: false,
-        },
+        result: null,
       }
 
     return {
@@ -82,13 +82,13 @@ export const walletRpc = sdk.Action.withInput(
       ),
       result: {
         type: 'group',
-        value: urls.map((value) => ({
+        value: bases.map((base) => ({
           type: 'single',
-          name: new URL(value).host,
+          name: new URL(base).host,
           description: i18n(
             'Paste into your wallet as a custom Ethereum Mainnet RPC URL (requires trusting your StartOS root CA for local addresses).',
           ),
-          value,
+          value: `${base}/${token}`,
           masked: true,
           copyable: true,
           qr: true,
