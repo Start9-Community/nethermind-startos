@@ -83,7 +83,7 @@ Three bindings carry wallet RPC, the Engine API and peer traffic; Nethermind's o
 | `engine-api`      | none  | 8551 (TCP)                 | Engine API for consensus clients over the StartOS bridge, JWT-authenticated with `jwt.hex`; bound but not exported |
 | `execution-peers` | `p2p` | `executionPort` (TCP+UDP), default 30303 | devp2p and discovery                                         |
 
-The `wallet-rpc-proxy` daemon runs inside the service runtime on port `8545` and requires the 256-bit secret path token (`/<token>`) generated in `config/store.json` (checked in constant time), forwarding authorized `POST` JSON-RPC requests to Nethermind's loopback listener (`127.0.0.1:8548`/`8549`) and handling CORS preflight (`OPTIONS`) for browser-extension wallets. The token is never placed in the exported `wallet-rpc` interface metadata; users retrieve the full tokenized URL from **Show Wallet RPC URL**. The admin RPC (`admin`, `txpool`) listens on `127.0.0.1:8546` (`8547` when the peer port is 8546); it is never bound or exported and serves only the health checks and Explorer actions. Changing the peer port in Settings releases the previous binding's external port reservation. The host keeps its domains, but public addresses must be enabled again on the new port.
+The `wallet-rpc-proxy` daemon runs inside the service runtime on port `8545` and requires the 256-bit secret path token (`/<token>`) generated in `config/store.json` (checked in constant time), forwarding authorized `POST` JSON-RPC requests to Nethermind's loopback listener (`127.0.0.1:8548`/`8549`) and handling CORS preflight (`OPTIONS`) for browser-extension wallets. The token is never placed in the exported `wallet-rpc` interface metadata; users retrieve the full tokenized URL from **Wallet RPC URL**. The admin RPC (`admin`, `txpool`) listens on `127.0.0.1:8546` (`8547` when the peer port is 8546); it is never bound or exported and serves only the health checks and Explorer actions. Changing the peer port in Settings releases the previous binding's external port reservation. The host keeps its domains, but public addresses must be enabled again on the new port.
 
 ## Installation and First-Run Flow
 
@@ -96,8 +96,7 @@ On every init the package merges `store.json` defaults, generates the Engine API
 Five user-facing actions: one to configure, two for Wallet RPC credentials, and two read-only dashboards.
 
 - **`configure`** (Settings) — run on first install and whenever storage, memory profile, history, peer port or peer limit needs to change. Writes `store.json`. Any change restarts Nethermind; saving unchanged values does nothing. Returns no result. Requires the StartOS data drive to have enough total space for the chosen history (750 GiB rolling, 1.3 TiB post-Merge, 1.8 TiB full), or that much free space when switching to it. Refuses an unavailable or read-only shared volume, a peer port of 8545 or 8551, or Dedicated Node when the service sees less than 24 GiB of RAM. Switching to different storage means a fresh sync, and switching to more history may. Safe to repeat.
-- **`show-wallet-rpc`** (Show Wallet RPC URL) — returns the masked, copyable, QR-enabled tokenized Wallet RPC URLs (`https://<host>:<port>/<token>` and any enabled HTTP equivalents) for pasting into Ethereum wallets. Changes nothing unless the token is absent; safe to repeat.
-- **`rotate-wallet-rpc-token`** (Rotate Wallet RPC Token) — generates a new random 256-bit Wallet RPC token in `store.json` and returns the new tokenized URLs. The proxy picks up the new token live, immediately invalidating the old URL without restarting Nethermind.
+- **`wallet-rpc`** (Wallet RPC URL) — run to connect a wallet: returns the masked, copyable, QR-enabled tokenized URL (`https://<host>:<port>/<token>`) for each enabled HTTPS address on Wallet RPC; plaintext addresses are not offered. With **Generate a new token** on, it first replaces the 256-bit token in `store.json`; the proxy picks it up live, so every old URL stops working at once and Nethermind keeps running. Without it, changes nothing unless no token is stored; safe to repeat.
 - **`connected-peers`** (Connected Peers) — run to see who the node is peering with: client diversity, inbound/outbound counts, snap-capable peers, a per-peer table (client, OS/arch, direction, protocol, endpoint) and the node's enode. Reads loopback `admin_peers` and `admin_nodeInfo` only; changes nothing, returns in about a second, safe to repeat. Fails with a message while the admin RPC is not up yet.
 - **`ethereum-pulse`** (Ethereum Pulse) — run for a snapshot of the chain as this node sees it: head, safe and finalized blocks, base/priority/blob fees with 20-block sparklines, EIP-1559 burn, throughput and block builders over the last 16 blocks, local mempool depth, and a scorecard of blocks and transactions this process has validated since it started. Reads loopback JSON-RPC (`eth_*` and `txpool_status`); makes about two dozen local RPC calls, changes nothing, safe to repeat. Shows a message instead while the node has no head block. The scorecard resets on every restart.
 
@@ -161,8 +160,7 @@ interfaces:
   execution-peers: { type: p2p, port: 30303 }
 actions:
   - configure
-  - show-wallet-rpc
-  - rotate-wallet-rpc-token
+  - wallet-rpc
   - connected-peers
   - ethereum-pulse
 tasks:

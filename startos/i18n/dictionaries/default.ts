@@ -2,7 +2,7 @@ export const DEFAULT_LANG = 'en_US'
 
 const dict = {
   'Wallet RPC': 0,
-  'Authenticated Ethereum JSON-RPC for wallets. Run Actions → Wallet RPC → Show Wallet RPC URL for your tokenized URL.': 1,
+  'Authenticated Ethereum JSON-RPC for wallets. Run the Wallet RPC URL action for your tokenized URL.': 1,
   'Client Identity': 2,
   'Execution peer TCP and discovery UDP.': 3,
   'Choose writable blockchain storage (2 TB+ SSD recommended) and a memory profile before starting Nethermind. 32 GB of RAM is the recommended minimum for Ethereum Mainnet (64 GB if you run other heavy services); review the RAM warning in Settings.': 4,
@@ -156,17 +156,12 @@ const dict = {
   'Wallet RPC is ready': 152,
   'Waiting for Wallet RPC': 153,
   'Paste into your wallet as a custom Ethereum Mainnet RPC URL (requires trusting your StartOS root CA for local addresses).': 154,
-  'Plaintext HTTP RPC URL for clients on a trusted local network that cannot trust the StartOS root CA.': 155,
-  'No external addresses are currently enabled on Wallet RPC. Enable an address under Interfaces → Wallet RPC, then append `/<token>` to it.': 156,
-  'Show Wallet RPC URL': 157,
-  'Display the authenticated Wallet RPC connection URLs to paste into Ethereum wallets (MetaMask, Rabby, Frame, Rainbow, Foundry, and mobile wallets).': 158,
+  'Replace the token. Every wallet using the current URL stops working until you give it a new one.': 155,
+  'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then append `/<token>` to it.': 156,
+  'Generate a new token': 157,
+  'Show the authenticated Wallet RPC URLs to paste into Ethereum wallets, or generate a new token.': 158,
   'Wallet RPC URL': 159,
   'Copy one of the URLs below into your wallet as a custom Ethereum Mainnet network (Chain ID **1**, currency **ETH**). Treat the URL as a secret — anyone with it can query your node and broadcast signed transactions.': 160,
-  'Rotate Wallet RPC Token': 161,
-  'Generate a new random Wallet RPC access token immediately without restarting Nethermind.': 162,
-  'This immediately invalidates your current Wallet RPC URL and disconnects any wallets or apps using it. Nethermind does not restart.': 163,
-  'Wallet RPC Token Rotated': 164,
-  'Your previous Wallet RPC URL is now invalid. Update your wallets with one of the new URLs below (Chain ID **1**, currency **ETH**).': 165,
 } as const
 
 export type I18nKey = keyof typeof dict
