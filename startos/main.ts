@@ -124,7 +124,7 @@ export const main = sdk.setupMain(async ({ effects: serviceEffects }) =>
     const adminPort = adminRpcPort(config.executionPort)
     const rpcUpstreamPort = walletRpcUpstreamPort(config.executionPort)
     const base = sdk.Mounts.of().mountVolume({
-      volumeId: 'engine-auth',
+      volume: sdk.volumes['engine-auth'],
       subpath: null,
       mountpoint: '/run/engine-auth',
       readonly: true,
@@ -132,7 +132,7 @@ export const main = sdk.setupMain(async ({ effects: serviceEffects }) =>
     const mounts =
       config.storage === LOCAL_STORAGE_ID
         ? base.mountVolume({
-            volumeId: 'chain',
+            volume: sdk.volumes.chain,
             subpath: null,
             mountpoint: '/chain',
             readonly: false,

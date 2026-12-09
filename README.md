@@ -34,13 +34,13 @@ Packaging of the [Nethermind](https://github.com/NethermindEth/nethermind) Ether
 
 The package runs the upstream `nethermind/nethermind` image unmodified, with the default entrypoint replaced by an explicit command line.
 
-| What           | Value                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------- |
-| Image source   | Upstream `nethermind/nethermind`, unmodified                                          |
-| Architectures  | `x86_64`, `aarch64` (no emulation)                                                    |
-| RAM floor      | 24 GiB host RAM (`hardwareRequirements.ram`); 32 GB is the recommended minimum        |
-| Subcontainer   | `nethermind` — runs the `prepare-execution` oneshot, then the `nethermind` daemon      |
-| Shutdown       | 120 s `SIGTERM` timeout so RocksDB can flush                                          |
+| What          | Value                                                                             |
+| ------------- | --------------------------------------------------------------------------------- |
+| Image source  | Upstream `nethermind/nethermind`, unmodified                                      |
+| Architectures | `x86_64`, `aarch64` (no emulation)                                                |
+| RAM floor     | 24 GiB host RAM (`hardwareRequirements.ram`); 32 GB is the recommended minimum    |
+| Subcontainer  | `nethermind` — runs the `prepare-execution` oneshot, then the `nethermind` daemon |
+| Shutdown      | 120 s `SIGTERM` timeout so RocksDB can flush                                      |
 
 `prepare-execution` creates `/chain/nethermind` (and refuses to start if it is a symlink). The daemon is launched as `/nethermind/nethermind --config=mainnet --data-dir=/chain/nethermind` plus flags computed at every start from Settings:
 
@@ -53,11 +53,11 @@ The package runs the upstream `nethermind/nethermind` image unmodified, with the
 
 Three package volumes plus an optional StartOS shared volume separate settings, the Engine API secret, and the chain database.
 
-| Volume        | Mount point        | Purpose                                                          |
-| ------------- | ------------------ | ---------------------------------------------------------------- |
-| `config`      | not mounted        | `store.json` (settings, Engine API secret, and Wallet RPC token) |
+| Volume        | Mount point        | Purpose                                                               |
+| ------------- | ------------------ | --------------------------------------------------------------------- |
+| `config`      | not mounted        | `store.json` (settings, Engine API secret, and Wallet RPC token)      |
 | `engine-auth` | `/run/engine-auth` | `jwt.hex` (mode `0644`), read-only here; mounted by consensus clients |
-| `chain`       | `/chain`           | Chain database when the StartOS data drive is selected           |
+| `chain`       | `/chain`           | Chain database when the StartOS data drive is selected                |
 
 When a granted read/write shared volume is selected in Settings it is mounted at `/chain` instead of `chain`. Chain data lives under `/chain/nethermind`. A missing, unavailable or read-only grant keeps the daemon from starting and raises the Settings task. Changing storage does not move existing data; the new location syncs from scratch.
 
@@ -77,11 +77,11 @@ None. Nethermind needs a separate Ethereum consensus client (such as Nimbus) to 
 
 Three bindings carry wallet RPC, the Engine API and peer traffic; Nethermind's own JSON-RPC and admin listeners stay on loopback.
 
-| Interface         | Type  | Port                       | Purpose                                                                  |
-| ----------------- | ----- | -------------------------- | ------------------------------------------------------------------------ |
-| `wallet-rpc`      | `api` | 8545 (HTTP, StartOS TLS)   | Path-token-authenticated JSON-RPC (`eth`, `net`, `web3`) proxied by `wallet-rpc-proxy` to Nethermind on loopback (`127.0.0.1:8548`, or `8549` when the peer port is 8548) |
-| `engine-api`      | none  | 8551 (TCP)                 | Engine API for consensus clients over the StartOS bridge, JWT-authenticated with `jwt.hex`; bound but not exported |
-| `execution-peers` | `p2p` | `executionPort` (TCP+UDP), default 30303 | devp2p and discovery                                         |
+| Interface         | Type  | Port                                     | Purpose                                                                                                                                                                   |
+| ----------------- | ----- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wallet-rpc`      | `api` | 8545 (HTTP, StartOS TLS)                 | Path-token-authenticated JSON-RPC (`eth`, `net`, `web3`) proxied by `wallet-rpc-proxy` to Nethermind on loopback (`127.0.0.1:8548`, or `8549` when the peer port is 8548) |
+| `engine-api`      | none  | 8551 (TCP)                               | Engine API for consensus clients over the StartOS bridge, JWT-authenticated with `jwt.hex`; bound but not exported                                                        |
+| `execution-peers` | `p2p` | `executionPort` (TCP+UDP), default 30303 | devp2p and discovery                                                                                                                                                      |
 
 The `wallet-rpc-proxy` daemon admits requests only through StartOS's HTTPS proxy with a valid path token (`/<token>`). It handles CORS preflight and forwards authorized JSON-RPC `POST` requests to Nethermind on loopback. The exported interface never contains the token; the user gets a credentialed URL from **Wallet RPC URL**. The admin RPC (`admin`, `txpool`) listens on `127.0.0.1:8546` (`8547` when the peer port is 8546); it is never bound or exported and serves only the health checks and Explorer actions. Changing the peer port in Settings releases the previous binding's external port reservation. The host keeps its domains, but public addresses must be enabled again on the new port.
 
