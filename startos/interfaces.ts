@@ -11,8 +11,6 @@ import {
 } from './utils'
 
 export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
-  // Watch only executionPort so changing storage, history, or peer limits
-  // does not re-run interface setup.
   const executionPort =
     (await storeJson
       .read(
@@ -34,12 +32,13 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const rpcOrigin = await rpcHost.bindPort(WALLET_RPC_PORT, {
     protocol: 'http',
     preferredExternalPort: WALLET_RPC_PORT,
+    proxy: { addXForwardedHeaders: true },
   })
   const rpc = sdk.createInterface(effects, {
     id: WALLET_RPC_HOST_ID,
     name: i18n('Wallet RPC'),
     description: i18n(
-      'Ethereum JSON-RPC for trusted wallets and applications.',
+      'Authenticated Ethereum JSON-RPC for wallets. Run the Wallet RPC URL action for your tokenized URL.',
     ),
     type: 'api',
     masked: false,
@@ -59,7 +58,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   })
   const execution = sdk.createInterface(effects, {
     id: PEER_HOST_ID,
-    name: i18n('Execution Peers'),
+    name: i18n('Peer Network'),
     description: i18n('Execution peer TCP and discovery UDP.'),
     type: 'p2p',
     masked: false,
