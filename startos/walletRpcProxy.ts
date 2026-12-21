@@ -17,6 +17,9 @@ const SERVER_OPTIONS = {
 }
 const MAX_CONNECTIONS = 512
 const CLOSE = { connection: 'close' }
+// About one log line per interval while the proxy runs: a scanner on a public
+// address must not fill the log.
+const REFUSAL_REPORT_INTERVAL_MS = 10 * 60_000
 const SAFE_HEADER_NAME_RE = /^[a-z0-9-]+$/i
 const BLOCKED_CORS_HEADERS = new Set(['authorization', 'cookie'])
 const STRIPPED_REQUEST_HEADERS = new Set([
@@ -79,16 +82,16 @@ function allowedCorsHeaders(requested: string | string[] | undefined): string {
   return [...names].join(', ')
 }
 
-function sendJson(
+function sendBody(
   res: http.ServerResponse,
   status: number,
-  body: Record<string, string>,
-  extraHeaders: http.OutgoingHttpHeaders = {},
+  contentType: string,
+  payload: string,
+  extraHeaders: http.OutgoingHttpHeaders,
 ) {
   if (res.headersSent || res.writableEnded || res.destroyed) return
-  const payload = JSON.stringify(body)
   res.writeHead(status, {
-    'content-type': 'application/json',
+    'content-type': contentType,
     'content-length': Buffer.byteLength(payload),
     'cache-control': 'no-store',
     ...extraHeaders,
@@ -96,15 +99,74 @@ function sendJson(
   res.end(payload)
 }
 
+function sendJson(
+  res: http.ServerResponse,
+  status: number,
+  body: Record<string, string>,
+  extraHeaders: http.OutgoingHttpHeaders = {},
+) {
+  sendBody(res, status, 'application/json', JSON.stringify(body), extraHeaders)
+}
+
+/**
+ * Counts refused requests and writes the count, never the path: a refused path
+ * can be the real token with one character wrong.
+ *
+ * The first refusal after a quiet spell is written at once. Later ones are
+ * counted and written as one line when the interval since the last line ends,
+ * so each refusal is written within one interval, and those lines are at least
+ * one interval apart. `stop` writes a count still waiting at once, and the
+ * next run of the proxy starts a new reporter, so lines on either side of a
+ * stop can be seconds apart.
+ */
+export function refusalReporter(
+  intervalMs: number,
+  write: (line: string) => void,
+): { note: () => void; stop: () => void } {
+  let waiting = 0
+  let lastReport = -Infinity
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const report = () => {
+    timer = null
+    if (waiting === 0) return
+    write(
+      `Wallet RPC refused ${waiting} request${waiting === 1 ? '' : 's'} without a valid token in the URL. The full URL is under Actions → Wallet RPC URL.`,
+    )
+    waiting = 0
+    lastReport = performance.now()
+  }
+  return {
+    note: () => {
+      waiting++
+      if (timer) return
+      const wait = lastReport + intervalMs - performance.now()
+      if (wait <= 0) {
+        report()
+        return
+      }
+      timer = setTimeout(report, wait)
+      // The proxy's shutdown stops the reporter; the timer must not hold the process open.
+      timer.unref()
+    },
+    stop: () => {
+      if (timer) clearTimeout(timer)
+      report()
+    },
+  }
+}
+
 export async function runWalletRpcProxy({
   effects,
   listenPort,
   upstreamPort,
+  unauthorizedHint,
   abort,
 }: {
   effects: T.Effects
   listenPort: number
   upstreamPort: number
+  /** Tells whoever reaches the address without a valid token where the full URL is. */
+  unauthorizedHint: string
   abort: AbortSignal
 }): Promise<void> {
   const tokens = storeJson.read((s) => s.walletRpcToken)
@@ -136,6 +198,10 @@ export async function runWalletRpcProxy({
     maxSockets: 64,
   })
 
+  const refusals = refusalReporter(REFUSAL_REPORT_INTERVAL_MS, (line) =>
+    console.warn(line),
+  )
+
   const server = http.createServer(SERVER_OPTIONS, (req, res) => {
     // Trust the TLS marker only from the StartOS proxy.
     if (
@@ -147,14 +213,12 @@ export async function runWalletRpcProxy({
       return
     }
 
-    if (!isAuthorizedPath(req.url, expectedDigest)) {
-      req.resume()
-      sendJson(res, 401, { error: 'Unauthorized' }, CLOSE)
-      return
-    }
+    const authorized = isAuthorizedPath(req.url, expectedDigest)
+    if (authorized && res.shouldKeepAlive)
+      res.setHeader('Keep-Alive', KEEP_ALIVE_HINT)
 
-    if (res.shouldKeepAlive) res.setHeader('Keep-Alive', KEEP_ALIVE_HINT)
-
+    // A preflight is answered with or without the token, so a browser goes on
+    // to send the request and can read why it was refused. It authorizes nothing.
     if (req.method === 'OPTIONS') {
       req.resume()
       res.writeHead(204, {
@@ -165,8 +229,32 @@ export async function runWalletRpcProxy({
         ),
         'access-control-max-age': '600',
         'cache-control': 'no-store',
+        ...(authorized ? {} : CLOSE),
       })
       res.end()
+      return
+    }
+
+    if (!authorized) {
+      req.resume()
+      refusals.note()
+      const headers = { ...CLOSE, 'access-control-allow-origin': '*' }
+      // A person who opens the bare address in a browser gets a sentence, not JSON.
+      if (req.method === 'GET' || req.method === 'HEAD')
+        sendBody(
+          res,
+          401,
+          'text/plain; charset=utf-8',
+          `${unauthorizedHint}\n`,
+          headers,
+        )
+      else
+        sendJson(
+          res,
+          401,
+          { error: 'Unauthorized', message: unauthorizedHint },
+          headers,
+        )
       return
     }
 
@@ -287,6 +375,7 @@ export async function runWalletRpcProxy({
     ])
   } finally {
     lifetime.abort()
+    refusals.stop()
     await new Promise<void>((resolve) => {
       server.close(() => resolve())
       server.closeAllConnections()

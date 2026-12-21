@@ -2,7 +2,7 @@ export const DEFAULT_LANG = 'en_US'
 
 const dict = {
   'Wallet RPC': 0,
-  'Authenticated Ethereum JSON-RPC for wallets. Run the Wallet RPC URL action for your tokenized URL.': 1,
+  'These addresses are incomplete without your token. To connect MetaMask, Rabby or another wallet, copy the full URL from Actions → Wallet RPC URL.': 1,
   'Client Identity': 2,
   'Execution peer TCP and discovery UDP.': 3,
   'Choose writable blockchain storage (2 TB+ SSD recommended) and a memory profile before starting Nethermind. 32 GB of RAM is the recommended minimum for Ethereum Mainnet (64 GB if you run other heavy services); review the RAM warning in Settings.': 4,
@@ -61,7 +61,6 @@ const dict = {
   'Syncing state nodes • Header ${header} / ${target}': 58,
   'Syncing state (target block ${highest})': 59,
   'Execution is syncing': 60,
-  'At block ${block} (${age} behind); waiting for consensus': 61,
   'Execution Sync Complete': 62,
   'Nethermind has finished syncing Ethereum Mainnet at block ${block}.': 63,
   'Nethermind has finished syncing Ethereum Mainnet.': 64,
@@ -156,12 +155,24 @@ const dict = {
   'Waiting for Wallet RPC': 153,
   'Paste into your wallet as a custom Ethereum Mainnet RPC URL (requires trusting your StartOS root CA for local addresses).': 154,
   'Replace the token. Every wallet using the current URL stops working until you give it a new one.': 155,
-  'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then run this action again.': 156,
+  'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC (needs token), then run this action again.': 156,
   'Generate a new token': 157,
-  'Show the authenticated Wallet RPC URLs to paste into Ethereum wallets, or generate a new token.': 158,
+  'Show the full URL, token included, to paste into MetaMask, Rabby or another Ethereum wallet. You can also generate a new token here.': 158,
   'Wallet RPC URL': 159,
-  'Copy one of the URLs below into your wallet as a custom Ethereum Mainnet network (Chain ID **1**, currency **ETH**). Treat the URL as a secret — anyone with it can query your node and broadcast signed transactions.': 160,
+  'Copy one of the URLs below into your wallet as a custom Ethereum Mainnet network (Chain ID **1**, currency **ETH**). Each URL reaches the same node at a different address: use one that the device running your wallet can reach. Treat the URL as a secret — anyone with it can query your node and broadcast signed transactions.': 160,
   'Network volumes cannot hold blockchain data. Choose the StartOS data drive or a volume on a local disk.': 162,
+  Wallet: 163,
+  'To connect MetaMask, Rabby or another wallet to your node, get the full URL here. The addresses on the Interfaces page do not work without your token.': 164,
+  'This address needs your Wallet RPC token. In StartOS, open Nethermind, go to Actions → Wallet RPC URL, and copy the full URL from there. If you generated a new token, the old URL no longer works.': 165,
+  'At block ${block}, newest block is ${age} old; check the consensus client': 166,
+  'Wallets may show stale data. Check Execution Sync.': 167,
+  // A URL path segment: letters, digits and hyphens only, in every language.
+  'token-from-Actions-Wallet-RPC-URL': 168,
+  'Wallet RPC (needs token)': 169,
+  'Newest block ${age} old': 170,
+  'At block ${block}, newest block is dated ${ahead} ahead of the server clock; check the server time': 171,
+  'Newest block dated ${ahead} ahead of the server clock': 172,
+  'Wallet RPC token replaced. Previously copied URLs no longer work.': 173,
 } as const
 
 export type I18nKey = keyof typeof dict

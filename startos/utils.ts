@@ -115,6 +115,111 @@ export function retryRpcCheck(
   }
 }
 
+const SLOT_SECONDS = 12
+export const HEAD_POLL_MS = SLOT_SECONDS * 1000
+// Block age cannot distinguish a missed slot from a stalled node.
+export const HEAD_STALE_AFTER_SECONDS = 3 * SLOT_SECONDS
+const HEAD_SYNCING_AFTER_SECONDS = 600
+const HEAD_AHEAD_OF_CLOCK_SECONDS = 60
+// EthSyncingInfo.MaxDistanceForSynced in Nethermind 2.3.0.
+const NETHERMIND_SYNCED_DISTANCE = 8
+
+export type HeadFreshness = 'fresh' | 'stale' | 'syncing'
+
+export function headFreshness(ageSeconds: number): HeadFreshness {
+  if (
+    ageSeconds < -HEAD_AHEAD_OF_CLOCK_SECONDS ||
+    ageSeconds > HEAD_SYNCING_AFTER_SECONDS
+  )
+    return 'syncing'
+  return ageSeconds > HEAD_STALE_AFTER_SECONDS ? 'stale' : 'fresh'
+}
+
+export type ChainHead = {
+  blockNumber: number | null
+  age: number
+  freshness: HeadFreshness
+}
+
+export type ExecutionChainStatus =
+  | {
+      kind: 'syncing'
+      current: number | null
+      highest: number | null
+      /**
+       * Read only when Nethermind reports syncing with its head within
+       * NETHERMIND_SYNCED_DISTANCE of the highest block it knows of.
+       */
+      head: ChainHead | null
+    }
+  | ({ kind: 'head' } & ChainHead)
+
+async function readHead(port: number, signal: AbortSignal): Promise<ChainHead> {
+  const latest = asObject(
+    await rpc('eth_getBlockByNumber', ['latest', false], port, signal),
+  )
+  signal.throwIfAborted()
+  const timestamp = parseHexNumber(latest?.timestamp)
+  if (timestamp === null) throw new Error('Invalid block')
+  const age = Date.now() / 1000 - timestamp
+  return {
+    blockNumber: parseHexNumber(latest?.number),
+    age,
+    freshness: headFreshness(age),
+  }
+}
+
+/** The sync-status probe both health checks call; each call is one reading. */
+export async function readExecutionChainStatus(
+  port: number,
+  signal: AbortSignal,
+): Promise<ExecutionChainStatus> {
+  const syncing = await rpc('eth_syncing', [], port, signal)
+  signal.throwIfAborted()
+  if (syncing === false)
+    return { kind: 'head', ...(await readHead(port, signal)) }
+
+  const details = asObject(syncing)
+  if (!details) throw new Error('Invalid sync status')
+  const current = parseHexNumber(details.currentBlock)
+  const highest = parseHexNumber(details.highestBlock)
+  // Nethermind reports syncing while it knows no block past genesis, while its
+  // best known block is more than NETHERMIND_SYNCED_DISTANCE past its head, and
+  // while it downloads old bodies and receipts. A syncing answer with a head
+  // past genesis and within that distance is the last case: the head is within
+  // NETHERMIND_SYNCED_DISTANCE of the highest block Nethermind knows of, and its
+  // age decides whether it is current. The head stays at genesis until state
+  // sync ends.
+  const atHead =
+    current !== null &&
+    highest !== null &&
+    current > 0 &&
+    highest - current <= NETHERMIND_SYNCED_DISTANCE
+  return {
+    kind: 'syncing',
+    current,
+    highest,
+    head: atHead ? await readHead(port, signal) : null,
+  }
+}
+
+/** The newest block, when Nethermind reports it as its head with at most NETHERMIND_SYNCED_DISTANCE blocks left to catch up on; its age decides freshness. */
+export const chainHead = (status: ExecutionChainStatus): ChainHead | null =>
+  status.kind === 'head' ? status : status.head
+
+/**
+ * What a head that is not fresh shows by the server clock: no block past
+ * genesis, a newest block dated ahead of the clock, or an old one. The network
+ * rejects blocks from future slots, so a newest block dated more than
+ * HEAD_AHEAD_OF_CLOCK_SECONDS ahead means the server clock is behind.
+ */
+export type StaleHead = 'no-block' | 'ahead-of-clock' | 'old'
+
+export function staleHead(head: ChainHead): StaleHead {
+  if (!head.blockNumber) return 'no-block'
+  return head.age < 0 ? 'ahead-of-clock' : 'old'
+}
+
 export function parseHexNumber(value: unknown): number | null {
   if (typeof value !== 'string' || !/^0x[0-9a-f]+$/i.test(value)) return null
   const n = parseInt(value.slice(2), 16)

@@ -24,23 +24,17 @@ export const walletRpc = sdk.Action.withInput(
   async () => ({
     name: i18n('Wallet RPC URL'),
     description: i18n(
-      'Show the authenticated Wallet RPC URLs to paste into Ethereum wallets, or generate a new token.',
+      'Show the full URL, token included, to paste into MetaMask, Rabby or another Ethereum wallet. You can also generate a new token here.',
     ),
     warning: null,
     allowedStatuses: 'any',
-    group: null,
+    group: i18n('Wallet'),
     visibility: 'enabled',
     access: 'user',
   }),
   inputSpec,
   async () => null,
   async ({ effects, input }) => {
-    let token = await storeJson.read((s) => s.walletRpcToken).once()
-    if (input.rotate || !token) {
-      token = generateWalletRpcToken()
-      await storeJson.merge(effects, { walletRpcToken: token })
-    }
-
     const address = (await sdk.host.getOwn(effects, WALLET_RPC_HOST_ID).once())
       ?.bindings[WALLET_RPC_PORT]?.interfaces[WALLET_RPC_HOST_ID]?.addressInfo
       .nonLocal
@@ -59,26 +53,49 @@ export const walletRpc = sdk.Action.withInput(
               .format('hostname-info')
               .filter((h) => h.ssl)
               .sort((a, b) => rank(a) - rank(b))
-              .map((h) => address.toUrl(h).replace(/\/+$/, '')),
+              .map((h) => new URL(address.toUrl(h)).origin),
           ),
         ]
       : []
 
-    if (bases.length === 0)
+    const hasHttpsAddress = bases.length > 0
+    let token = ''
+    // Revocation must not require re-enabling a disabled address.
+    if (input.rotate || hasHttpsAddress) {
+      await storeJson.update(effects, (current) => {
+        const store = current ?? storeJson.validate({})
+        token =
+          (!input.rotate && store.walletRpcToken) || generateWalletRpcToken()
+        return token === store.walletRpcToken
+          ? null
+          : { ...store, walletRpcToken: token }
+      })
+    }
+
+    if (!hasHttpsAddress) {
+      const instructions = i18n(
+        'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC (needs token), then run this action again.',
+      )
       return {
         version: '1',
         title: i18n('Wallet RPC URL'),
-        message: i18n(
-          'No HTTPS address is enabled on Wallet RPC. Enable one under Interfaces → Wallet RPC, then run this action again.',
-        ),
+        message: input.rotate
+          ? [
+              i18n(
+                'Wallet RPC token replaced. Previously copied URLs no longer work.',
+              ),
+              instructions,
+            ].join('\n\n')
+          : instructions,
         result: null,
       }
+    }
 
     return {
       version: '1',
       title: i18n('Wallet RPC URL'),
       message: i18n(
-        'Copy one of the URLs below into your wallet as a custom Ethereum Mainnet network (Chain ID **1**, currency **ETH**). Treat the URL as a secret — anyone with it can query your node and broadcast signed transactions.',
+        'Copy one of the URLs below into your wallet as a custom Ethereum Mainnet network (Chain ID **1**, currency **ETH**). Each URL reaches the same node at a different address: use one that the device running your wallet can reach. Treat the URL as a secret — anyone with it can query your node and broadcast signed transactions.',
       ),
       result: {
         type: 'group',
